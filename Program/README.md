@@ -1,40 +1,101 @@
 # Scrubgnome v1.3 — Modules 1–4 (videos, photos, files)
 
-## Quick start
-- **Windows:** double-click **Launch Scrubgnome.cmd**. It checks for Python, numpy, scipy,
-  pillow, pillow-heif, pikepdf and ffmpeg (approve the one admin prompt), installs anything
-  missing, then opens the app automatically.
-- **Linux:** in the `Program/` folder, `./prepare_linux.sh` (or `--yes`), then `python3 ui.py`.
+Privacy processing for phone videos, photos and documents. Requires Python 3.9+, numpy, scipy, pillow, pillow-heif, pikepdf, and ffmpeg/ffprobe on PATH. See also the [User Guide](../Guides/User%20Guide.md), [Install Python](../Guides/Install%20Python.md) and the [Technical Whitepaper](../Guides/Technical%20Whitepaper.md).
 
-**Folder layout (what users see):** `Launch Scrubgnome.cmd` + `Read Me First.pdf` at top; `Guides/` (user guide, install help, whitepaper, Audacity add-ons); `Cleaned videos/` (output, created on first run); `Program/` (all code, this README, `hmd/`, `assets/`, `sample.mp4`).
+## Contents
 
-Privacy pass for phone videos, photos and documents. Needs Python 3.9+, numpy, scipy,
-pillow, pillow-heif, pikepdf, and ffmpeg/ffprobe on PATH.
-New to Python? See INSTALL_PYTHON.md.
-Docs: **GUIDE.md** (plain-language) and **WHITEPAPER.md** (technical).
-Run `python ui.py` for the dark-themed web UI at http://127.0.0.1:8765: prep check,
-load + inspect, then **Protect** with one-click Level 1-4 presets (L1 metadata only,
-L2 standard clean, L3 cleanest sound ~50% privacy, L4 max privacy), rescan + play.
-Each level has a plain-language hover tooltip voiced by **Twig**; toggle **Geek mode**
-(top right) for the full DSP/threat-model detail. Manual knobs live under "Advanced".
-Twig branding lives in `assets/`. Or use the CLI below.
-Run `python setup_check.py` first: it checks all of that and offers to install what is missing (`--yes` to auto-install, `--check` to only report).
+1. [Startup](#startup)
+2. [Command line](#command-line)
+3. [Modules](#modules)
+4. [Audacity](#audacity)
+5. [Parameters](#parameters)
+6. [Known limits](#known-limits)
 
-```
-python3 hmd.py report  in.mp4                 # list metadata leaks + leak score
-python3 hmd.py scrub   in.mp4 out.mp4 [--fake-time 2025-01-01T12:00:00Z]
-python3 hmd.py clean   in.mp4 out.mp4 [--offset-db 5] [--playback-spl 90]
-python3 hmd.py protect in.mp4 out.mp4          # clean, then scrub
-python3 hmd.py photo   in.jpg  [out.jpg]       # Scrubgnome-Face (no out = report only)
-python3 hmd.py photo   in_dir  out_dir --keep-dates   # whole folder tree; keep date taken
-python3 hmd.py file    in.docx [out.docx]      # Scrubgnome-File: pdf, office, odf, epub,
-                                               #   zip, rtf, svg, audio (+ photos/videos)
+## Startup
+
+**Windows:** run **Launch Scrubgnome.cmd** in the top folder. It checks prerequisites, installs anything missing (one administrator prompt) and opens the application.
+
+**Linux:** run from `Program/`. Add `--yes` to the first command to install without prompting.
+
+Shell:
+
+```bash
+./prepare_linux.sh
 ```
 
-The UI's **Photos** and **Files** tabs do the same in batches (drag-and-drop), saving to
-`Cleaned photos/` and `Cleaned files/` next to `Cleaned videos/`.
+Shell:
 
-## Modules (hmd/)
+```bash
+python3 ui.py
+```
+
+To check prerequisites only, add `--check`; to install without prompting, add `--yes`.
+
+Shell:
+
+```bash
+python3 setup_check.py
+```
+
+The web UI is served at `http://127.0.0.1:8765`: prerequisite check, load and inspect, **Protect** with the Level 1 to 4 presets (L1 metadata only, L2 standard, L3 cleanest sound at about 50% privacy, L4 maximum privacy), then rescan and play. **Geek mode** shows the signal-processing and threat-model detail. Manual controls are under **Advanced**. Art is in `assets/`.
+
+**Folder layout:** `Launch Scrubgnome.cmd` and `Read Me First.pdf` at the top; `Guides/`; `Cleaned videos/` (created on first run); `Program/` (code, this file, `hmd/`, `assets/`, `sample.mp4`).
+
+## Command line
+
+Run from `Program/`. `report` lists metadata leaks and the leak score. `scrub` removes metadata, `clean` processes audio, `protect` does both.
+
+Shell:
+
+```bash
+python3 hmd.py report <in.mp4>
+```
+
+Shell:
+
+```bash
+python3 hmd.py scrub <in.mp4> <out.mp4> --fake-time 2025-01-01T12:00:00Z
+```
+
+Shell:
+
+```bash
+python3 hmd.py clean <in.mp4> <out.mp4> --offset-db 5 --playback-spl 90
+```
+
+Shell:
+
+```bash
+python3 hmd.py protect <in.mp4> <out.mp4>
+```
+
+Photos (Scrubgnome-Face). Without an output name the command only reports.
+
+Shell:
+
+```bash
+python3 hmd.py photo <in.jpg> <out.jpg>
+```
+
+A folder tree, keeping the date taken:
+
+Shell:
+
+```bash
+python3 hmd.py photo <in_dir> <out_dir> --keep-dates
+```
+
+Documents, audio, photos and videos (Scrubgnome-File):
+
+Shell:
+
+```bash
+python3 hmd.py file <in.docx> <out.docx>
+```
+
+The **Photos** and **Files** tabs run the same operations in batches and save to `Cleaned photos/` and `Cleaned files/`.
+
+## Modules
 - `scrub.py` — Module 1. Strips container + stream tags (time, GPS/ISO6709, make/model,
   encoder), chapters and data/telemetry side tracks. A/V are stream-copied (no quality loss).
   Optional decoy creation_time.
@@ -56,18 +117,19 @@ The UI's **Photos** and **Files** tabs do the same in batches (drag-and-drop), s
   images go to `face.py`, video to `scrub.py`. Comments/tracked changes are kept but
   anonymized to "Author".
 
-## Opening a clip in Audacity
-Audacity needs FFmpeg's shared libraries (not the CLI) to import MP4/M4A. Easiest
-path: in the UI, **Load file** then **Export WAV for Audacity** (saved in `work/`),
-and open that WAV in Audacity - WAV needs no FFmpeg. CLI equivalent:
-`ffmpeg -i clip.mp4 -vn -c:a pcm_s24le clip.wav`.
+## Audacity
 
-## audacity/ (optional in-editor helpers)
-Two Nyquist plug-ins that detect aircraft flyovers (label them, or duck them) so
-you can see/hear where to clean. See `audacity/README.md`. Detection only — they
-don't measure the Doppler curve.
+Audacity needs the FFmpeg shared libraries to import MP4 and M4A. Alternatively, load the file in the UI, select **Export WAV for Audacity** (saved in `work/`) and open the WAV. Command-line equivalent:
 
-## Knobs
+Shell:
+
+```bash
+ffmpeg -i <clip.mp4> -vn -c:a pcm_s24le <clip.wav>
+```
+
+Two optional Nyquist plug-ins label or attenuate aircraft flyovers. They detect only and do not measure the Doppler curve. See [How to install (Audacity)](../Guides/Audacity%20Add-ons/How%20to%20install%20%28Audacity%29.md).
+
+## Parameters
 - `--offset-db` lower = more aggressive substitution.
 - `--playback-spl` assumed SPL of 0 dBFS on playback; lower = more content counted as inaudible.
 - `--warmth` 0..1 de-tinny strength after cleaning (default 1.0; 0 = off). Also a slider in the UI.
@@ -76,7 +138,7 @@ don't measure the Doppler curve.
   `preserve` (cleanest sound but weakens privacy - a quiet tone stays coherent).
 - `--smooth-frames` temporal smoothing of the noise bed in STFT frames (default 7).
 
-## Known limits (v1.0)
+## Known limits
 - Whole file processed in memory (fine for a few minutes of audio).
 - Audio is re-encoded to AAC 192k when cleaning video.
 - Loudness shifts ~1-2 dB; an audible tone keeps most of its level (~-4 dB on its peak).

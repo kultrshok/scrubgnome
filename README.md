@@ -5,78 +5,77 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 ![Local only](https://img.shields.io/badge/data-stays%20on%20your%20machine-success.svg)
 
-**A local, private scrubber — strips hidden location clues from your videos, photos
-and documents before you share them.**
+Scrubgnome removes hidden location data from videos, photos and documents before they are shared. It runs locally and uploads nothing.
 
-Videos can quietly reveal *where they were filmed* in two ways: hidden file tags
-(GPS, timestamp, device) and location-revealing background sounds. Scrubgnome removes
-both. That includes the clever case it was built around — faint aircraft "Doppler"
-tones overhead, whose pitch shift can be matched against public flight-tracking data
-to pin a recording to within ~100 m. Photos and documents get the same treatment for
-their hidden metadata: GPS, timestamps, device, author names, save paths, and more.
-Everything runs on your own machine; nothing is uploaded.
+A video can reveal where it was recorded through file tags (GPS, timestamp, device) and through background sound. Scrubgnome removes both, including the faint aircraft Doppler tones whose pitch shift can be matched against public flight-tracking data to locate a recording to within about 100 m. Photos and documents are cleaned of hidden metadata: GPS, timestamps, device, author names, save paths and related fields.
 
 > Generated with AI. Maintained by **kultrshok**.
 
+## Contents
+
+1. [Installation](#installation)
+2. [Features](#features)
+3. [Mobile editions](#mobile-editions)
+4. [Repository layout](#repository-layout)
+5. [Audio cleaner](#audio-cleaner)
+6. [Status and limitations](#status-and-limitations)
+7. [License](#license)
+
 ---
 
-## Quick start
+## Installation
 
-- **Windows:** double-click **`Launch Scrubgnome.cmd`**. It checks for Python and
-  its libraries (numpy, scipy, pillow, pillow-heif, pikepdf) and ffmpeg (one admin
-  prompt), installs anything missing, then opens the app.
-- **macOS / Linux:** in `Program/`, run `./prepare_linux.sh`, then `python3 ui.py`.
+**Windows:** run **`Launch Scrubgnome.cmd`**. It checks for Python, the libraries (numpy, scipy, pillow, pillow-heif, pikepdf) and ffmpeg, installs anything missing and opens the application.
 
-New to Python? See **`Guides/Install Python`**. Full walkthrough: **`Read Me First.pdf`**.
+> [!NOTE]
+> Installation requires one administrator prompt.
 
-**On your phone?** Use the mobile edition,
-**[Scrubgnome Away from Home](https://github.com/kultrshok/scrubgnome-afh)**. There's an Android app,
-and a web version for iPhone that runs in Safari:
-**[kultrshok.github.io/scrubgnome-afh](https://kultrshok.github.io/scrubgnome-afh/)**.
+**macOS and Linux:** run both commands from `Program/`.
 
-## What it does
+Shell:
 
-- **Strips metadata** — time, GPS and device tags, with no quality loss.
-- **Erases the inaudible aircraft tones** the geolocation trick relies on, while
-  leaving your voice and audible sound intact (plus a de-tinny pass so it still
-  sounds natural).
-- **Four one-click levels** — from *metadata only* to *max privacy* — each explained
-  in plain language (with a geek-mode toggle) by Twig, the mascot.
-- **Photos (Scrubgnome-Face)** — JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF. Removes GPS,
-  capture time, camera/phone and serial numbers, owner names, the hidden preview
-  thumbnail (which can show the *uncropped* original), edit history and motion-photo
-  videos. **Lossless** for JPEG/PNG/WebP/GIF: not one pixel changes. Optional
-  **Keep the date taken** keeps only the capture date, for photo libraries like Immich.
-- **Files (Scrubgnome-File)** — Word/Excel/PowerPoint, OpenDocument, PDF, RTF, SVG,
-  EPUB, ZIP and audio tags. Removes authors, "last modified by", company, editing
-  time, Windows save paths, account e-mails, printer names, revision IDs, hidden PDF
-  revisions and attachments, and GPS in pasted/embedded photos. Comments are kept,
-  with names anonymized.
-- **Batch drag-and-drop** with before/after leak scores, plus optional renaming of
-  date-stamped filenames (`PXL_20261107_183522.jpg` → `photo_3f9a1c.jpg`).
+```bash
+./prepare_linux.sh
+```
 
-## Mobile edition: Scrubgnome Away from Home
+Shell:
 
-Twig's pocket edition, for scrubbing a clip right on the phone that shot it:
-**[github.com/kultrshok/scrubgnome-afh](https://github.com/kultrshok/scrubgnome-afh)**
+```bash
+python3 ui.py
+```
 
-| | Desktop Scrubgnome (this repo) | Scrubgnome Away from Home |
+Manual Python installation is covered in [Install Python](Guides/Install%20Python.md). The complete procedure is in **`Read Me First.pdf`**.
+
+## Features
+
+- **Video metadata removal:** time, GPS and device tags, with no quality loss.
+- **Aircraft tone removal:** suppresses the inaudible tones used for acoustic geolocation while preserving voice and audible sound, followed by a tonal-balance correction.
+- **Four protection levels**, from metadata only to maximum privacy, each with a plain description and a Geek mode view.
+- **Photos (Scrubgnome-Face):** JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF. Removes GPS, capture time, camera and serial numbers, owner names, the hidden preview thumbnail, edit history and motion-photo video. JPEG, PNG, WebP and GIF are processed losslessly. **Keep the date taken** optionally retains the capture date for photo libraries.
+- **Files (Scrubgnome-File):** Word, Excel, PowerPoint, OpenDocument, PDF, RTF, SVG, EPUB, ZIP and audio tags. Removes authors, "last modified by", company, editing time, Windows save paths, account e-mails, printer names, revision IDs, hidden PDF revisions and attachments, and GPS in embedded photos. Comments are kept with names anonymized.
+- **Batch processing** by drag and drop, with before and after leak scores and optional renaming of date-stamped file names.
+
+> [!NOTE]
+> A hidden preview thumbnail can still show the uncropped original of a cropped photo.
+
+## Mobile editions
+
+- [Scrubgnome Away from Home](https://github.com/kultrshok/scrubgnome-afh): video. Android app and [web app](https://kultrshok.github.io/scrubgnome-afh/) for iPhone.
+- [Scrubgnome-Face](https://github.com/kultrshok/scrubgnome-face): photos.
+- [Scrubgnome-File](https://github.com/kultrshok/scrubgnome-file): documents and audio.
+
+| Function | Desktop (this repository) | Away from Home |
 |---|---|---|
-| Runs on | Windows, macOS, Linux | Android 10+ (app) · iPhone / any browser ([web app](https://kultrshok.github.io/scrubgnome-afh/)) |
-| Strips metadata (GPS, time, device, hidden data tracks) | Yes | Yes, lossless, no re-encode |
-| Checks for inaudible tracking tones (17.5–22 kHz) | Removes them (Levels 2–4) | Warns only |
-| Erases aircraft Doppler tones | Yes (Levels 2–4) | No, use the desktop app |
-| Uploads anything | Never | Never (the Android app has no internet permission; the web app is locked from sending data) |
+| Platform | Windows, macOS, Linux | Android 10+ app; web app for iPhone and other browsers |
+| Metadata removal (GPS, time, device, data tracks) | Yes | Yes, lossless |
+| Inaudible tracking tones (17.5 to 22 kHz) | Removed (Levels 2 to 4) | Warning only |
+| Aircraft Doppler tones | Removed (Levels 2 to 4) | Not removed |
+| Uploads | None | None |
 
-Coming next: **Scrubgnome-Face** (photos) and **Scrubgnome-File** (documents) as their
-own pocket apps, Android plus an iPhone web app, built on the same cleaners as the
-desktop tabs. See `Program/ROADMAP.md`.
+> [!NOTE]
+> Away from Home is equivalent to Level 1. Process a clip with the desktop application at Level 2 or higher if the tone check reports a finding or the clip was recorded outdoors under a flight path.
 
-Rule of thumb: the mobile edition is **Level 1 in your pocket**. If its tone check flags
-something, or the clip was filmed outdoors under a flight path, run it through desktop
-Scrubgnome at Level 2 or higher before posting.
-
-## Repo layout
+## Repository layout
 
 ```
 Launch Scrubgnome.cmd   one-click Windows launcher
@@ -96,22 +95,14 @@ Program/                   the app
   ROADMAP.md               the Scrubgnome family plan (Face/File mobile apps)
 ```
 
-## How the cleaner works (short version)
+## Audio cleaner
 
-Per STFT frame, bins below the Bark-band masking threshold (the stuff you can't
-hear) are flattened and re-phased from a *continuous* noise signal — smooth comfort
-noise that still decorrelates any steady tone, so the Doppler evidence washes out
-without musical-noise artifacts. See `Guides/Technical Whitepaper` for the full
-design, measurements, and limitations.
+For each STFT frame, bins below the Bark-band masking threshold are replaced using phase from a continuous noise signal. This decorrelates steady tones, removing the Doppler evidence without musical-noise artifacts. Design, measurements and limitations are in the [Technical Whitepaper](Guides/Technical%20Whitepaper.md).
 
-## Status & honesty
+## Status and limitations
 
-v1.3. Personal project. The cleaner reduces (and in testing largely erases) the
-tonal evidence, but no scrubber can *guarantee* unrecoverability against every
-possible matcher. The Audacity plug-ins are algorithm-validated but not yet tested
-inside Audacity. Not affiliated with anyone; use at your own risk.
+Version 1.3, personal project. The cleaner reduces, and in testing largely removes, the tonal evidence. No scrubber can guarantee that it is unrecoverable. The Audacity plug-ins are validated as algorithms but not yet tested inside Audacity. No affiliation with any organization. Use at your own risk.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). © 2026 kultrshok.
-Use at your own risk; no warranty.
+MIT, see [LICENSE](LICENSE). © 2026 kultrshok. No warranty.

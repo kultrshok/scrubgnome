@@ -9,8 +9,8 @@ mascot, Twig.
 | Branch | What it scrubs | Desktop | Mobile |
 |--------|----------------|---------|--------|
 | **Scrubgnome** (video) | video + audio tags, Doppler/aircraft tones | ✅ v1.0 (Videos tab) | ✅ *Away from Home* (metadata + tone warning) |
-| **Scrubgnome-Face** | photo metadata | ✅ v1.1 (Photos tab, `hmd/face.py`) | ⏳ next: Android app + iPhone web app |
-| **Scrubgnome-File** | documents, PDFs, archives, audio tags | ✅ v1.1 (Files tab, `hmd/files.py`) | ⏳ after Face: Android app + iPhone web app |
+| **Scrubgnome-Face** | photo metadata | ✅ v1.1 (Photos tab, `hmd/face.py`) | ✅ Android app + iPhone web app |
+| **Scrubgnome-File** | documents, PDFs, archives, audio tags | ✅ v1.1 (Files tab, `hmd/files.py`) | ✅ Android app + iPhone web app |
 
 The desktop app is the "everything" edition. Each mobile app does one job well, right
 on the phone that made the file.
@@ -36,7 +36,7 @@ gain maps) and no EXIF crashed the photo scrub. Found on 99 of 39,000 Takeout ph
 **To do before release:** test on the Windows PC (launcher installs the three new
 libraries), real Pixel/iPhone photos, and real Word/Excel files from Office 365.
 
-## Phase 2 — Scrubgnome-Face mobile
+## Phase 2 — Scrubgnome-Face mobile (released)
 
 Copy the *Away from Home* pattern: its own GitHub repo, an Android app built by
 GitHub Actions, and a PWA on GitHub Pages for iPhone.
@@ -54,7 +54,7 @@ GitHub Actions, and a PWA on GitHub Pages for iPhone.
 - Shared test vectors: reuse the desktop's synthetic samples so both ports must
   match `face.py` byte-for-byte on the lossless formats.
 
-## Phase 3 — Scrubgnome-File mobile
+## Phase 3 — Scrubgnome-File mobile (released)
 
 Same shape, after Face ships.
 
