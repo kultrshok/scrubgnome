@@ -10,8 +10,8 @@
 
 Privacy pass for phone videos, photos and documents. Needs Python 3.9+, numpy, scipy,
 pillow, pillow-heif, pikepdf, and ffmpeg/ffprobe on PATH.
-New to Python? See INSTALL_PYTHON.md.
-Docs: **GUIDE.md** (plain-language) and **WHITEPAPER.md** (technical).
+New to Python? See `Guides/Install Python`.
+Docs: **`Guides/User Guide`** (plain-language) and **`Guides/Technical Whitepaper`** (technical).
 Run `python ui.py` for the dark-themed web UI at http://127.0.0.1:8765: prep check,
 load + inspect, then **Protect** with one-click Level 1-4 presets (L1 metadata only,
 L2 standard clean, L3 cleanest sound ~50% privacy, L4 max privacy), rescan + play.
@@ -58,13 +58,13 @@ The UI's **Photos** and **Files** tabs do the same in batches (drag-and-drop), s
 
 ## Opening a clip in Audacity
 Audacity needs FFmpeg's shared libraries (not the CLI) to import MP4/M4A. Easiest
-path: in the UI, **Load file** then **Export WAV for Audacity** (saved in `work/`),
+path: in the UI, **Load file** then **Export WAV for Audacity** (saved in `Cleaned videos/`),
 and open that WAV in Audacity - WAV needs no FFmpeg. CLI equivalent:
 `ffmpeg -i clip.mp4 -vn -c:a pcm_s24le clip.wav`.
 
-## audacity/ (optional in-editor helpers)
+## Audacity add-ons (optional in-editor helpers)
 Two Nyquist plug-ins that detect aircraft flyovers (label them, or duck them) so
-you can see/hear where to clean. See `audacity/README.md`. Detection only — they
+you can see/hear where to clean. See `Guides/Audacity Add-ons/How to install (Audacity)`. Detection only — they
 don't measure the Doppler curve.
 
 ## Knobs

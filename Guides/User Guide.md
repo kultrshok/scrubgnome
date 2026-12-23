@@ -59,7 +59,7 @@ tools above. To remove them later, uninstall "Python" and delete the
 `ffmpeg` folder from Program Files.
 
 > **Mac/Linux:** open the **Program** folder, run `./prepare_linux.sh` in a terminal, then `python3 ui.py`.
-> New to Python entirely? See **INSTALL_PYTHON.md**.
+> New to Python entirely? See **Install Python** in the Guides folder.
 
 ---
 
@@ -180,9 +180,9 @@ files are never changed.
 
 ## Part 4 — Optional: Audacity helpers
 
-If you use the free audio editor Audacity, two add-ons (in the `audacity` folder)
+If you use the free audio editor Audacity, two add-ons (in the `Audacity Add-ons` folder)
 can **find** aircraft flyovers for you — one labels them, one quietly lowers their
-volume. See `audacity/README.md` to install them.
+volume. See **How to install (Audacity)** in that folder.
 
 Audacity can't open phone `.mp4` files on its own without extra setup. Easiest fix:
 in Scrubgnome, load your clip and click **Export WAV for Audacity** — that makes

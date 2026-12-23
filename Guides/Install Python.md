@@ -1,8 +1,8 @@
 # How to install Python (for Scrubgnome)
 
-> **Shortcut:** on Windows, just double-click **Prepare System.cmd** in the Scrubgnome
-> folder and click **Prepare system**. It installs Python and everything else for you.
-> On Linux, run `./prepare_linux.sh`. The manual steps below are for when that doesn't work.
+> **Shortcut:** on Windows, just double-click **Launch Scrubgnome.cmd** in the Scrubgnome
+> folder. It installs Python and everything else for you.
+> On Linux, run `./prepare_linux.sh` in the `Program` folder. The manual steps below are for when that doesn't work.
 
 Scrubgnome needs **Python 3.9 or newer**. Get the newest 3.x release you can. Pick your
 system below, then jump to **Verify** and **Run Scrubgnome**.
@@ -81,9 +81,9 @@ You should see `Python 3.9` or higher. On Windows, `py --version` also works.
 ## Run Scrubgnome
 
 1. Unzip or copy the `Scrubgnome` folder somewhere handy.
-2. Open a terminal **in that folder**.
+2. Open a terminal **in its `Program` folder**.
    - Windows: open the folder in File Explorer, click the address bar, type `cmd`, press Enter.
-   - macOS / Linux: `cd` to the folder.
+   - macOS / Linux: `cd` to the `Program` folder.
 3. Start the UI:
    ```
    python ui.py        # Windows

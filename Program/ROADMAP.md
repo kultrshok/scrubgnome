@@ -9,8 +9,8 @@ mascot, Twig.
 | Branch | What it scrubs | Desktop | Mobile |
 |--------|----------------|---------|--------|
 | **Scrubgnome** (video) | video + audio tags, Doppler/aircraft tones | ✅ v1.0 (Videos tab) | ✅ *Away from Home* (metadata + tone warning) |
-| **Scrubgnome-Face** | photo metadata | ✅ v1.1 (Photos tab, `hmd/face.py`) | ⏳ next: Android app + iPhone web app |
-| **Scrubgnome-File** | documents, PDFs, archives, audio tags | ✅ v1.1 (Files tab, `hmd/files.py`) | ⏳ after Face: Android app + iPhone web app |
+| **Scrubgnome-Face** | photo metadata | ✅ v1.1 (Photos tab, `hmd/face.py`) | ✅ Android app + iPhone web app |
+| **Scrubgnome-File** | documents, PDFs, archives, audio tags | ✅ v1.1 (Files tab, `hmd/files.py`) | ✅ Android app + iPhone web app |
 
 The desktop app is the "everything" edition. Each mobile app does one job well, right
 on the phone that made the file.

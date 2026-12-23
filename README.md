@@ -68,7 +68,8 @@ Twig's pocket edition, for scrubbing a clip right on the phone that shot it:
 | Erases aircraft Doppler tones | Yes (Levels 2–4) | No, use the desktop app |
 | Uploads anything | Never | Never (the Android app has no internet permission; the web app is locked from sending data) |
 
-Coming next: **Scrubgnome-Face** (photos) and **Scrubgnome-File** (documents) as their
+Also out: **[Scrubgnome-Face](https://github.com/kultrshok/scrubgnome-face)** (photos) and
+**[Scrubgnome-File](https://github.com/kultrshok/scrubgnome-file)** (documents) as their
 own pocket apps, Android plus an iPhone web app, built on the same cleaners as the
 desktop tabs. See `Program/ROADMAP.md`.
 
