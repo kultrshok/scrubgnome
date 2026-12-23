@@ -15,6 +15,8 @@ LEAK_PATTERNS = {
              r"modif", r"^time$"],
     "location": [r"location", r"iso6709", r"\bgps", r"xyz", r"latitude",
                  r"longitude", r"altitude"],
+    "identity": [r"artist", r"author", r"composer", r"performer", r"copyright",
+                 r"owner", r"publisher", r"encoded_by", r"album_artist"],
     "device": [r"\bmake\b", r"\bmodel\b", r"software", r"encoder",
                r"com\.android", r"com\.apple", r"manufacturer", r"serial",
                r"lens", r"firmware"],
@@ -26,7 +28,7 @@ def _classify(key):
     hits = [cat for cat, pats in LEAK_PATTERNS.items()
             if any(re.search(p, k) for p in pats)]
     # A location key also contains "com.apple" etc.; report the worst category.
-    for worst in ("location", "time", "device"):
+    for worst in ("location", "identity", "time", "device"):
         if worst in hits:
             return worst
     return "other"
@@ -51,13 +53,17 @@ def report(path):
 
 
 def score(findings):
-    """Simple 0-100 leak score: location 50, time 35, device 15 (capped)."""
+    """Simple 0-100 leak score: location 50, time 35, identity 30, device 15 (capped).
+
+    'identity' (names, accounts, serial numbers) was added for photos/files.
+    """
     cats = {f[0] for f in findings}
     s = 0
     s += 50 if "location" in cats else 0
     s += 35 if "time" in cats else 0
+    s += 30 if "identity" in cats else 0
     s += 15 if "device" in cats else 0
-    return s
+    return min(s, 100)
 
 
 def scrub(src, dst, fake_time=None):
