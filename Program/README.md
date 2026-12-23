@@ -1,13 +1,15 @@
-# Scrubgnome v1.0 — Modules 1 + 2
+# Scrubgnome v1.3 — Modules 1–4 (videos, photos, files)
 
 ## Quick start
-- **Windows:** double-click **Launch Scrubgnome.cmd**. It checks for Python, numpy, scipy and
-  ffmpeg (approve the one admin prompt), installs anything missing, then opens the app automatically.
+- **Windows:** double-click **Launch Scrubgnome.cmd**. It checks for Python, numpy, scipy,
+  pillow, pillow-heif, pikepdf and ffmpeg (approve the one admin prompt), installs anything
+  missing, then opens the app automatically.
 - **Linux:** in the `Program/` folder, `./prepare_linux.sh` (or `--yes`), then `python3 ui.py`.
 
 **Folder layout (what users see):** `Launch Scrubgnome.cmd` + `Read Me First.pdf` at top; `Guides/` (user guide, install help, whitepaper, Audacity add-ons); `Cleaned videos/` (output, created on first run); `Program/` (all code, this README, `hmd/`, `assets/`, `sample.mp4`).
 
-Privacy pass for phone videos. Needs Python 3.9+, numpy, scipy, ffmpeg/ffprobe on PATH.
+Privacy pass for phone videos, photos and documents. Needs Python 3.9+, numpy, scipy,
+pillow, pillow-heif, pikepdf, and ffmpeg/ffprobe on PATH.
 New to Python? See INSTALL_PYTHON.md.
 Docs: **GUIDE.md** (plain-language) and **WHITEPAPER.md** (technical).
 Run `python ui.py` for the dark-themed web UI at http://127.0.0.1:8765: prep check,
@@ -23,7 +25,14 @@ python3 hmd.py report  in.mp4                 # list metadata leaks + leak score
 python3 hmd.py scrub   in.mp4 out.mp4 [--fake-time 2025-01-01T12:00:00Z]
 python3 hmd.py clean   in.mp4 out.mp4 [--offset-db 5] [--playback-spl 90]
 python3 hmd.py protect in.mp4 out.mp4          # clean, then scrub
+python3 hmd.py photo   in.jpg  [out.jpg]       # Scrubgnome-Face (no out = report only)
+python3 hmd.py photo   in_dir  out_dir --keep-dates   # whole folder tree; keep date taken
+python3 hmd.py file    in.docx [out.docx]      # Scrubgnome-File: pdf, office, odf, epub,
+                                               #   zip, rtf, svg, audio (+ photos/videos)
 ```
+
+The UI's **Photos** and **Files** tabs do the same in batches (drag-and-drop), saving to
+`Cleaned photos/` and `Cleaned files/` next to `Cleaned videos/`.
 
 ## Modules (hmd/)
 - `scrub.py` — Module 1. Strips container + stream tags (time, GPS/ISO6709, make/model,
@@ -37,6 +46,15 @@ python3 hmd.py protect in.mp4 out.mp4          # clean, then scrub
   tonal balance to the original (fixes thinness) and tames papery highs. Does not
   reintroduce the faint Doppler tones.
 - `media.py` — ffmpeg/ffprobe/WAV helpers.
+- `face.py` — Module 3, **Scrubgnome-Face**. Lossless byte-level metadata strip for
+  JPEG/PNG/WebP/GIF (EXIF incl. GPS + thumbnail, XMP, IPTC, comments, C2PA, motion-photo
+  trailers); keeps a 1-tag Orientation EXIF. `keep_dates=True` (UI tick box /
+  `--keep-dates`) also keeps the EXIF capture dates for photo libraries. HEIC/AVIF/TIFF are re-encoded via Pillow
+  (+pillow-heif). Stdlib-only for the lossless path, so it ports to mobile.
+- `files.py` — Module 4, **Scrubgnome-File**. Dispatcher: Office OOXML, OpenDocument,
+  PDF (pikepdf, full rewrite), RTF, SVG, EPUB/ZIP (recursive), audio tags (ffmpeg);
+  images go to `face.py`, video to `scrub.py`. Comments/tracked changes are kept but
+  anonymized to "Author".
 
 ## Opening a clip in Audacity
 Audacity needs FFmpeg's shared libraries (not the CLI) to import MP4/M4A. Easiest

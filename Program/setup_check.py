@@ -5,7 +5,8 @@
   python setup_check.py --yes    # install missing items without asking
   python setup_check.py --check  # report only, change nothing
 
-Needs: Python 3.9+, numpy, scipy, ffmpeg + ffprobe on PATH.
+Needs: Python 3.9+, numpy, scipy, pillow, pillow-heif, pikepdf,
+ffmpeg + ffprobe on PATH.
 """
 import argparse
 import importlib
@@ -17,7 +18,9 @@ import subprocess
 import sys
 
 PY_MIN = (3, 9)
-PY_PKGS = {"numpy": "numpy", "scipy": "scipy"}   # import name -> pip name
+PY_PKGS = {"numpy": "numpy", "scipy": "scipy",          # import name -> pip name
+           "PIL": "pillow", "pillow_heif": "pillow-heif",  # photos (HEIC)
+           "pikepdf": "pikepdf"}                           # PDFs
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 OK, BAD, WARN = "[ OK ]", "[MISS]", "[WARN]"
@@ -142,7 +145,7 @@ def smoke_test():
     """Import the modules and, if the bundled test clip exists, run a report."""
     sys.path.insert(0, HERE)
     try:
-        from hmd import clean, scrub  # noqa: F401
+        from hmd import clean, scrub, face, files  # noqa: F401
     except Exception as e:  # pragma: no cover
         print(f"{BAD} hmd modules failed to import: {e}")
         return False

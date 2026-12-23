@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Scrubgnome local UI - stdlib only.
+"""Scrubgnome local UI - stdlib only (videos, photos and files).
 
   python ui.py            # opens http://127.0.0.1:8765
   python ui.py --port N   # different port
 
-Binds to localhost only. Uploaded/cleaned files live in ./work/.
+Binds to localhost only. Results go to "Cleaned videos", "Cleaned photos"
+and "Cleaned files" next to the Program folder.
 """
 import argparse
 import json
 import mimetypes
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -20,7 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-VERSION = "1.0"
+VERSION = "1.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 # Friendly output location: when the code lives in a "Program" subfolder, put
@@ -30,6 +33,10 @@ _ROOT = os.path.dirname(HERE) if os.path.basename(HERE).lower() == "program" els
 APP_DIR = _ROOT          # the Scrubgnome folder the uninstaller removes
 WORK = os.path.join(_ROOT, "Cleaned videos")
 os.makedirs(WORK, exist_ok=True)
+OUT_DIRS = {"videos": WORK,
+            "photos": os.path.join(_ROOT, "Cleaned photos"),
+            "files": os.path.join(_ROOT, "Cleaned files")}
+STAGE = tempfile.mkdtemp(prefix="scrubgnome_")   # originals live here only briefly
 sys.path.insert(0, HERE)
 
 STATE = {"original": None, "cleaned": None}
@@ -49,6 +56,60 @@ def report_json(path):
             "size_mb": round(os.path.getsize(path) / 1e6, 2),
             "score": scrub.score(f),
             "findings": [dict(cat=c, where=w, key=k, value=str(v)) for c, w, k, v in f]}
+
+
+def _pack(path, findings):
+    from hmd import scrub
+    return {"file": os.path.basename(path),
+            "size_mb": round(os.path.getsize(path) / 1e6, 2),
+            "score": scrub.score(findings),
+            "findings": [dict(cat=c, where=w, key=k, value=str(v)) for c, w, k, v in findings]}
+
+
+def _free_name(folder, name):
+    base, ext = os.path.splitext(name)
+    cand, n = name, 2
+    while os.path.exists(os.path.join(folder, cand)):
+        cand = f"{base} ({n}){ext}"
+        n += 1
+    return cand
+
+
+def run_batch_scrub(mode, name, data_path, rename, keep_dates=False):
+    """Scrub one uploaded photo/file into its Cleaned folder; originals are deleted."""
+    from hmd import face, files
+    mod = face if mode == "photos" else files
+    out_dir = OUT_DIRS[mode]
+    os.makedirs(out_dir, exist_ok=True)
+    try:
+        before = mod.report(data_path)
+        stamped = bool(face.filename_findings(name))
+        out_name = face.neutral_name(name, "photo" if mode == "photos" else "file") \
+            if (rename and stamped) else name
+        out_name = _free_name(out_dir, out_name)
+        dst = os.path.join(out_dir, out_name)
+        after = face.scrub(data_path, dst, keep_dates=keep_dates) if mode == "photos" \
+            else mod.scrub(data_path, dst)
+        after = [f for f in after if f[1] != "file name"] + face.filename_findings(dst)
+        return {"name": name, "out": out_name, "renamed": bool(rename and stamped),
+                "before": _pack(data_path, before), "after": _pack(dst, after)}
+    finally:
+        try:
+            os.remove(data_path)
+        except OSError:
+            pass
+
+
+def open_folder(mode):
+    path = OUT_DIRS[mode]
+    os.makedirs(path, exist_ok=True)
+    if os.name == "nt":
+        os.startfile(path)  # noqa: S606 - local folder we own
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
+    return {"ok": True, "path": path}
 
 
 def run_prep():
@@ -134,13 +195,15 @@ def _launch_uninstaller(keep_videos):
     """Write a detached self-deleting uninstaller, launch it, and return a note.
 
     It waits a few seconds for this server to exit (freeing the working dir),
-    then removes the app tree. 'Cleaned videos' is kept unless keep_videos is
-    False. Python/ffmpeg and pip packages are never touched."""
+    then removes the app tree. The "Cleaned videos/photos/files" folders are
+    kept unless keep_videos is False. Python/ffmpeg and pip packages are never
+    touched."""
     app = APP_DIR
     import tempfile
     td = tempfile.gettempdir()
     if os.name == "nt":
-        vids = "" if keep_videos else f'rmdir /s /q "{app}\\Cleaned videos"\r\n'
+        vids = "" if keep_videos else "".join(
+            f'rmdir /s /q "{app}\\Cleaned {k}"\r\n' for k in ("videos", "photos", "files"))
         script = (
             "@echo off\r\n"
             "timeout /t 3 /nobreak >nul\r\n"
@@ -160,7 +223,8 @@ def _launch_uninstaller(keep_videos):
         subprocess.Popen(["cmd", "/c", path], creationflags=DETACHED | NEWGROUP,
                          close_fds=True, cwd=td)
     else:
-        vids = "" if keep_videos else f'rm -rf "{app}/Cleaned videos"\n'
+        vids = "" if keep_videos else "".join(
+            f'rm -rf "{app}/Cleaned {k}"\n' for k in ("videos", "photos", "files"))
         script = (
             "#!/bin/bash\n"
             "sleep 3\n"
@@ -225,6 +289,12 @@ class H(BaseHTTPRequestHandler):
                 self._json(report_json(path) | {"which": which if STATE.get(which) else "original"})
             elif u.path.startswith("/media/"):
                 self._media(q.get("which", ["cleaned"])[0])
+            elif u.path == "/out":
+                mode = q.get("mode", ["photos"])[0]
+                name = os.path.basename(q.get("name", [""])[0])
+                if mode not in OUT_DIRS or not name:
+                    return self.send_error(404)
+                self._serve(os.path.join(OUT_DIRS[mode], name))
             else:
                 self.send_error(404)
         except Exception as e:
@@ -235,18 +305,24 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         try:
             if u.path == "/api/upload":
-                n = int(self.headers.get("Content-Length", 0))
                 path = os.path.join(WORK, safe_name(self.headers.get("X-Filename")))
-                with open(path, "wb") as f:
-                    left = n
-                    while left > 0:
-                        chunk = self.rfile.read(min(1 << 20, left))
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        left -= len(chunk)
+                self._save_body(path)
                 STATE.update(original=path, cleaned=None)
                 self._json(report_json(path))
+            elif u.path == "/api/scrub":
+                mode = q.get("mode", ["photos"])[0]
+                if mode not in ("photos", "files"):
+                    return self._json({"error": "bad mode"}, 400)
+                name = os.path.basename(unquote(self.headers.get("X-Filename") or "upload"))
+                tmp = os.path.join(STAGE, f"{os.urandom(4).hex()}_{safe_name(name)}")
+                self._save_body(tmp)
+                self._json(run_batch_scrub(mode, name, tmp, q.get("rename", ["1"])[0] == "1",
+                                           q.get("keepdates", ["0"])[0] == "1"))
+            elif u.path == "/api/open-folder":
+                mode = q.get("mode", ["videos"])[0]
+                if mode not in OUT_DIRS:
+                    return self._json({"error": "bad mode"}, 400)
+                self._json(open_folder(mode))
             elif u.path == "/api/shutdown":
                 # Let a newer instance retire this one cleanly (localhost only).
                 self._json({"ok": True, "pid": os.getpid()})
@@ -291,6 +367,16 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self._err(e)
 
+    def _save_body(self, path):
+        left = int(self.headers.get("Content-Length", 0))
+        with open(path, "wb") as f:
+            while left > 0:
+                chunk = self.rfile.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                f.write(chunk)
+                left -= len(chunk)
+
     def _asset(self, name):
         name = os.path.basename(name)
         path = os.path.join(ASSETS, name)
@@ -307,8 +393,10 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _media(self, which):
-        path = STATE.get(which) or STATE.get("original")
-        if not path or not os.path.exists(path):
+        self._serve(STATE.get(which) or STATE.get("original"))
+
+    def _serve(self, path):
+        if not path or not os.path.isfile(path):
             return self.send_error(404)
         size = os.path.getsize(path)
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
@@ -401,11 +489,32 @@ box-shadow:0 10px 34px rgba(0,0,0,.55);gap:12px}
 #aidisc{position:fixed;right:11px;bottom:8px;z-index:5;font-size:11px;color:#55607a;opacity:.72;pointer-events:none;letter-spacing:.3px}
 section.danger{border-color:#512329}section.danger h2{color:#e68a8a}
 button.danger{background:#3a1d22;color:#ef9a9a;border-color:#5a2a30}button.danger:hover:not(:disabled){background:#4a2329;border-color:var(--bad)}
+.identity{background:#2e1f3a;color:#c79bef}
+nav.tabs{display:flex;gap:6px;padding:12px 22px 0;border-bottom:1px solid var(--line)}
+nav.tabs button{border-radius:8px 8px 0 0;border-bottom:none;padding:8px 16px;display:flex;align-items:center;gap:7px;color:var(--mute)}
+nav.tabs button.on{background:var(--panel);color:var(--fg);border-color:var(--line);box-shadow:inset 0 2px 0 var(--twig)}
+nav.tabs small{font-size:10.5px;color:var(--mute);letter-spacing:.4px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:130px;
+border:2px dashed #33405a;border-radius:10px;cursor:pointer;color:var(--mute);text-align:center;padding:14px}
+.drop.hover,.drop:hover{border-color:var(--twig);color:var(--fg);background:#151b16}
+.drop img{width:54px;height:54px;object-fit:contain}.drop b{color:var(--fg);font-size:14px}
+.cards{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.card{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:#12151b;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.card .thumb{width:64px;height:64px;border-radius:6px;object-fit:cover;background:#0b0d11;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);text-transform:uppercase;font-weight:700}
+.card .nm{font-weight:600;word-break:break-all}.card .sub{color:var(--mute);font-size:12px}
+.card .sc{font-size:20px;font-weight:700;white-space:nowrap}.card .sc .ar{color:var(--mute);font-weight:400;margin:0 5px}
+.card details{grid-column:1/-1;margin-top:2px}.card.err{border-color:#5a2a30}
+.pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;background:#22262f;color:var(--mute);margin-left:6px}
 </style></head><body>
 <header><img class="mascot" src="/assets/twig.png" alt="Twig">
-<div><h1>Scrubgnome</h1><span class="tag">local video privacy scrubber &middot; narrated by Twig</span></div>
+<div><h1>Scrubgnome</h1><span class="tag">local privacy scrubber for videos, photos &amp; files &middot; narrated by Twig</span></div>
 <button id="geek" class="tiptrigger" data-tip="geek"><img src="/assets/twig-science.png">Geek mode: off</button>
 </header>
+<nav class="tabs">
+<button data-tab="videos" class="on">Videos <small>sound + tags</small></button>
+<button data-tab="photos" class="tiptrigger" data-tip="face">Photos <small>Scrubgnome-Face</small></button>
+<button data-tab="files" class="tiptrigger" data-tip="file">Files <small>Scrubgnome-File</small></button>
+</nav>
 <main>
 <section id="prepPanel"><h2>1 &middot; System prep</h2>
 <div class="row"><button id="prep">Run prep check</button>
@@ -413,6 +522,7 @@ button.danger{background:#3a1d22;color:#ef9a9a;border-color:#5a2a30}button.dange
 <span id="prepSt" class="status"></span></div>
 <pre id="prepOut">Not run yet.</pre></section>
 
+<div class="pane" data-pane="videos" style="display:contents">
 <section><h2>2 &middot; Load file</h2>
 <div class="row"><label class="file">Choose video/audio<input id="file" type="file" accept="video/*,audio/*"></label>
 <button id="towav" disabled title="Save the audio as a WAV you can open in Audacity">Export WAV for Audacity</button>
@@ -441,8 +551,32 @@ button.danger{background:#3a1d22;color:#ef9a9a;border-color:#5a2a30}button.dange
 <button id="playOrig" disabled>Play original</button><span id="rsSt" class="status"></span>
 <span id="score1" class="score"></span></div>
 <div id="meta1" class="meta"></div><div id="tbl1"></div><div id="player"></div></section>
+</div>
+
+<div class="pane" data-pane="photos" style="display:none">
+<section class="wide"><h2>Photos &middot; scrub the hidden tags</h2>
+<label class="drop" id="dropPhotos"><img src="/assets/twig-sign.png" alt=""><b>Drop photos here, or click to pick</b>
+<span>JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF &middot; as many as you like</span>
+<input type="file" id="inPhotos" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff"></label>
+<div class="row" style="margin-top:10px">
+<label class="tiptrigger" data-tip="rename"><input type="checkbox" id="renPhotos" checked> Rename photos whose name has a date (PXL_2026&hellip;)</label>
+<label class="tiptrigger" data-tip="keepdates"><input type="checkbox" id="keepDates"> Keep the date taken (for photo libraries)</label>
+<button id="openPhotos" style="margin-left:auto">Open &ldquo;Cleaned photos&rdquo;</button></div>
+<div class="meta" id="stPhotos"></div><div class="cards" id="cardsPhotos"></div></section>
+</div>
+
+<div class="pane" data-pane="files" style="display:none">
+<section class="wide"><h2>Files &middot; documents, PDFs, archives &amp; audio</h2>
+<label class="drop" id="dropFiles"><img src="/assets/twig-science.png" alt=""><b>Drop files here, or click to pick</b>
+<span>PDF &middot; Word/Excel/PowerPoint &middot; OpenDocument &middot; RTF &middot; SVG &middot; EPUB &middot; ZIP &middot; MP3/M4A/FLAC/WAV/OGG &middot; (photos + videos too)</span>
+<input type="file" id="inFiles" multiple></label>
+<div class="row" style="margin-top:10px">
+<label class="tiptrigger" data-tip="rename"><input type="checkbox" id="renFiles" checked> Rename files whose name has a date</label>
+<button id="openFiles" style="margin-left:auto">Open &ldquo;Cleaned files&rdquo;</button></div>
+<div class="meta" id="stFiles"></div><div class="cards" id="cardsFiles"></div></section>
+</div>
 <section class="wide danger"><h2>Uninstall</h2>
-<div class="row"><label><input type="checkbox" id="keepvids" checked> Keep my cleaned videos</label>
+<div class="row"><label><input type="checkbox" id="keepvids" checked> Keep my cleaned videos, photos &amp; files</label>
 <button id="uninstall" class="danger tiptrigger" data-tip="uninstall" disabled>Uninstall Scrubgnome</button>
 <span id="uninSt" class="status"></span></div>
 <label class="meta" style="display:block;margin-top:8px"><input type="checkbox" id="uninConfirm"> I understand this removes Scrubgnome from this computer. This can't be undone.</label>
@@ -467,6 +601,14 @@ const TIPS={
      geek:"Aggressive mask (offset 2 dB, SPL 80) + noise-phase substitution + 9-frame smoothing + full metadata scrub + de-tinny. Flattens and decorrelates the Doppler ridge so curve-matching has nothing to lock onto. ('100%' is the goal, not a lab-measured guarantee — no scrubber can promise that.)"},
  uninstall:{plain:"This removes Scrubgnome from your computer - the program and the guides. I keep your \"Cleaned videos\" unless you untick the box. I do NOT remove Python or ffmpeg, since other programs may use them (take those out from Windows\u2019 normal uninstall if you want). This can\u2019t be undone.",
      geek:"Writes a detached self-deleting uninstaller to the temp dir, shuts down this local server (freeing the working directory), waits ~3s, then removes the app tree (Program/, Guides/, launcher, docs) and the folder itself. Keeps 'Cleaned videos' unless unchecked. Never touches the Python interpreter, ffmpeg, or pip packages."},
+ face:{plain:"Photos remember where you stood, when, and what phone you used \u2014 sometimes even a tiny preview of the picture BEFORE you cropped it. I strip all of that and leave the picture itself exactly as it was. Not one pixel changes.",
+     geek:"JPEG/PNG/WebP/GIF are rewritten at the container level: EXIF (GPS, DateTime*, OffsetTime*, Make/Model, serials, MakerNote, IFD1 thumbnail), XMP (incl. edit history + GCamera motion-photo markers), IPTC, COM, JFXX, MPF, C2PA/JUMBF and any data after EOI (motion-photo MP4s, gain maps) are dropped; entropy-coded data is byte-copied. Orientation survives as a 1-tag EXIF. HEIC/AVIF/TIFF are re-encoded (q92/LZW) with orientation baked in."},
+ file:{plain:"Documents keep a diary: who wrote them, who edited them, for how long, on what computer \u2014 and every photo you pasted in still has its GPS. I wipe those notes and leave your actual words alone. Comments stay, but the names on them become \u201cAuthor\u201d.",
+     geek:"OOXML: core/app/custom props, thumbnails, printerSettings, people.xml/persons/authors anonymized, w:author/w:initials/w:date on comments + tracked changes, rsids, attachedTemplate + absPath save paths, media/* EXIF. ODF: meta.xml emptied, dc:creator/dc:date in annotations, printer config, Thumbnails/. PDF (pikepdf/qpdf): Info, XMP, PieceInfo, attachments, annotation /T,/M, full rewrite (drops incremental revisions), static /ID, DCT streams de-EXIFed. Zip-based: 1980 timestamps, no extra fields/comment. Audio: ffmpeg -map 0:a -map_metadata -1 bitexact (no ID3, cover art dropped)."},
+ rename:{plain:"Phones name pictures after the exact second you took them (PXL_20261107_183522). I swap a name like that for a random one, so the filename doesn\u2019t give the time away. Untick me to keep your names.",
+     geek:"Matches YYYY[-_.]MM[-_.]DD with an optional HHMMSS tail; such names are replaced with <photo|file>_<6 hex>.ext. Names without a date are kept (collisions get ' (2)')."},
+ keepdates:{plain:"Photo libraries like Immich sort your pictures by the moment you took them. Tick me and I keep just that date (and its time zone) so your timeline still works. Location, phone, owner and everything else still goes. Leave me off for anything you post or send.",
+     geek:"Keeps EXIF DateTimeOriginal/DateTimeDigitized/DateTime plus OffsetTime* and SubSecTime* in a minimal rebuilt EXIF block (IFD0 + Exif sub-IFD, big-endian), alongside Orientation. GPS IFD, device/identity tags, MakerNote, thumbnail, XMP, IPTC and trailers are still dropped. PNG also keeps tIME. TIFF keeps one date as IFD0 DateTime (libtiff limit). Note: OffsetTime reveals the UTC offset."},
  geek:{plain:"Flip me on and these notes turn into the full technical details — parameters and the why behind each level. Flip back any time.",
      geek:"Geek mode ON. Tooltips now show DSP parameters and the threat-model rationale. Click to go back to plain language."}
 };
@@ -546,6 +688,43 @@ $('uninstall').onclick=async()=>{
       +'<p>The program is removing itself'+(j.kept_videos?' (your cleaned videos were kept)':' and your cleaned videos')+'. '
       +'You can close this tab.</p><p style="color:#8590a2;font-size:12px">Thanks for letting Twig help.</p></div>';
   }catch(e){busy('uninSt',e.message);$('uninstall').disabled=false;}};
+/* ---- tabs ---- */
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.style.display=p.dataset.pane===b.dataset.tab?'contents':'none');}));
+
+/* ---- photos + files: batch scrub ---- */
+function findTable(fs){const rows=fs.map(f=>'<tr><td><span class="tag2 '+f.cat+'">'+f.cat+'</span></td><td>'+esc(f.where)+'</td><td>'+esc(f.key)+'</td><td>'+esc(f.value)+'</td></tr>').join('');
+  return '<table><tr><th>leak</th><th>where</th><th>key</th><th>value</th></tr>'+(rows||'<tr><td colspan=4>Nothing found</td></tr>')+'</table>';}
+const IMGX=/\.(jpe?g|png|webp|gif|avif)$/i;
+async function scrubBatch(mode,list){
+  const box=$('cards'+(mode==='photos'?'Photos':'Files')),st=$('st'+(mode==='photos'?'Photos':'Files'));
+  const ren=$('ren'+(mode==='photos'?'Photos':'Files')).checked?'1':'0';let done=0,bad=0;
+  const kd=(mode==='photos'&&$('keepDates').checked)?'1':'0';
+  for(const f of list){
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML='<div class="thumb">'+esc((f.name.split('.').pop()||'').slice(0,4))+'</div><div><div class="nm">'+esc(f.name)+'</div><div class="sub">Twig is scrubbing\u2026</div></div><div class="sc"></div>';
+    box.prepend(card);st.textContent='Working on '+(done+1)+' of '+list.length+'\u2026';
+    try{const j=await api('/api/scrub?mode='+mode+'&rename='+ren+'&keepdates='+kd,{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});
+      const url='/out?mode='+mode+'&name='+encodeURIComponent(j.out)+'&t='+Date.now();
+      if(IMGX.test(j.out))card.querySelector('.thumb').outerHTML='<img class="thumb" src="'+url+'" alt="">';
+      card.querySelector('.sub').innerHTML='saved as <a href="'+url+'" target="_blank" style="color:var(--acc)">'+esc(j.out)+'</a>'+(j.renamed?'<span class="pill">renamed</span>':'')
+        +' &middot; '+j.before.findings.length+' item(s) found, '+j.after.findings.filter(x=>x.cat!=='other').length+' left';
+      card.querySelector('.sc').innerHTML='<span style="color:'+scoreColor(j.before.score)+'">'+j.before.score+'</span><span class="ar">\u2192</span><span style="color:'+scoreColor(j.after.score)+'">'+j.after.score+'</span>';
+      const d=document.createElement('details');d.innerHTML='<summary>What Twig found (before) and what\u2019s left (after)</summary><div class="meta" style="margin-top:8px">Before</div>'+findTable(j.before.findings)+'<div class="meta" style="margin-top:8px">After</div>'+findTable(j.after.findings);
+      card.appendChild(d);done++;}
+    catch(e){bad++;card.classList.add('err');card.querySelector('.sub').textContent='Could not scrub: '+e.message;}
+  }
+  st.textContent='Done: '+done+' cleaned'+(bad?', '+bad+' skipped':'')+'. Saved in your \u201cCleaned '+mode+'\u201d folder.';
+}
+function wireDrop(mode,dropId,inputId){const d=$(dropId),inp=$(inputId);
+  inp.onchange=()=>{if(inp.files.length)scrubBatch(mode,[...inp.files]);inp.value='';};
+  ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('hover');}));
+  ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('hover');}));
+  d.addEventListener('drop',e=>{const fl=[...e.dataTransfer.files];if(fl.length)scrubBatch(mode,fl);});}
+wireDrop('photos','dropPhotos','inPhotos');wireDrop('files','dropFiles','inFiles');
+$('openPhotos').onclick=()=>api('/api/open-folder?mode=photos',{method:'POST'}).catch(e=>alert(e.message));
+$('openFiles').onclick=()=>api('/api/open-folder?mode=files',{method:'POST'}).catch(e=>alert(e.message));
 wireTips();
 </script></body></html>"""
 
@@ -665,6 +844,8 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        shutil.rmtree(STAGE, ignore_errors=True)
 
 
 if __name__ == "__main__":

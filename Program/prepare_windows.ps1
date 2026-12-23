@@ -1,7 +1,8 @@
 <#
   Scrubgnome - Prepare System (Windows)
   Installs everything Scrubgnome needs on a bare Windows 10/11 box:
-    Python 3 (python.org installer, all users, on PATH), numpy + scipy, ffmpeg.
+    Python 3 (python.org installer, all users, on PATH), numpy + scipy,
+    pillow + pillow-heif + pikepdf (photos/files), ffmpeg.
   No winget or Python required. Works in Windows PowerShell 5.1+.
 
   Normally started by double-clicking "Prepare System.cmd".
@@ -21,7 +22,7 @@ $Here       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FallbackPy = '3.12.10'
 $FfmpegZip  = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
 $FfmpegDir  = Join-Path $env:ProgramFiles 'ffmpeg'
-$Tmp        = Join-Path $env:TEMP 'hmd_prepare'
+$Tmp        = Join-Path $env:TEMP 'scrubgnome_prepare'
 $Steps      = 4
 
 function Test-Admin {
@@ -169,16 +170,16 @@ function Invoke-Prepare {
     $pyExe = $py[0]; $pyArgs = @($py | Select-Object -Skip 1)
 
     Log ''
-    Log '[2/4] numpy + scipy'
-    Status 2 'Installing numpy + scipy with pip (can take a minute)...'
-    & $pyExe @pyArgs -m pip install --upgrade --disable-pip-version-check --no-input numpy scipy 2>&1 |
+    Log '[2/4] Python libraries (numpy, scipy, pillow, pillow-heif, pikepdf)'
+    Status 2 'Installing Python libraries with pip (can take a minute)...'
+    & $pyExe @pyArgs -m pip install --upgrade --disable-pip-version-check --no-input numpy scipy pillow pillow-heif pikepdf 2>&1 |
         ForEach-Object {
             $l = "$_"
             if ($l -match '^(Collecting|Downloading|Installing)') { Status 2 ("pip: " + $l.Trim()) -1 }
             if ($l -match 'Successfully|already satisfied|ERROR') { Log "  $l" }
         }
-    & $pyExe @pyArgs -c "import numpy, scipy" 2>$null
-    if ($LASTEXITCODE -eq 0) { Log '  OK' } else { Log '  !! numpy/scipy not importable.'; $ok = $false }
+    & $pyExe @pyArgs -c "import numpy, scipy, PIL, pillow_heif, pikepdf" 2>$null
+    if ($LASTEXITCODE -eq 0) { Log '  OK' } else { Log '  !! a Python library is not importable.'; $ok = $false }
 
     Log ''
     Log '[3/4] ffmpeg + ffprobe'
@@ -244,7 +245,7 @@ $title = New-Object Windows.Forms.Label
 $title.Text = 'Scrubgnome'; $title.Font = New-Object Drawing.Font('Segoe UI Semibold', 16)
 $title.AutoSize = $true; $title.Location = New-Object Drawing.Point(22, 16)
 $sub = New-Object Windows.Forms.Label
-$sub.Text = 'Checks for Python, numpy, scipy and ffmpeg, installs anything missing, then launches the app. Windows will ask for admin rights.'
+$sub.Text = 'Checks for Python, its libraries and ffmpeg, installs anything missing, then launches the app. Windows will ask for admin rights.'
 $sub.ForeColor = $mute; $sub.AutoSize = $true; $sub.Location = New-Object Drawing.Point(24, 52)
 
 function New-Btn($text, $x, $primary) {
@@ -365,7 +366,7 @@ $btn.Add_Click({
     if (-not (Test-Admin)) { Restart-Elevated; $f.Close(); return }
     $btn.Enabled = $false; $launch.Enabled = $false; $box.Clear()
     $stepL.ForeColor = $acc; Set-Status 1 -1 'Starting...'
-    $script:logPath = Join-Path $env:TEMP ("hmd_prepare_{0}.log" -f [guid]::NewGuid().ToString('N'))
+    $script:logPath = Join-Path $env:TEMP ("scrubgnome_prepare_{0}.log" -f [guid]::NewGuid().ToString('N'))
     New-Item -ItemType File -Path $script:logPath -Force | Out-Null
     $script:pos = 0; $script:frag = ''; $script:doneSeen = $false; $script:t0 = Get-Date
     $script:proc = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @(
