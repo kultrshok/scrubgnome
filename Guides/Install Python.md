@@ -1,157 +1,109 @@
 # How to install Python (for Scrubgnome)
 
-Scrubgnome requires Python 3.9 or later; use the newest 3.x release. These manual steps apply only if the automatic setup fails. Automatic setup: on Windows, run **Launch Scrubgnome.cmd**; on Linux, run `Program/prepare_linux.sh`.
+> **Shortcut:** on Windows, just double-click **Launch Scrubgnome.cmd** in the Scrubgnome
+> folder. It installs Python and everything else for you.
+> On Linux, run `./prepare_linux.sh` in the `Program` folder. The manual steps below are for when that doesn't work.
 
-## Contents
-
-- [Windows 10 and 11](#windows-10-and-11)
-- [macOS](#macos)
-- [Linux](#linux)
-- [Verification](#verification)
-- [Starting Scrubgnome](#starting-scrubgnome)
-- [Troubleshooting](#troubleshooting)
+Scrubgnome needs **Python 3.9 or newer**. Get the newest 3.x release you can. Pick your
+system below, then jump to **Verify** and **Run Scrubgnome**.
 
 ---
 
-## Windows 10 and 11
+## Windows 10 / 11
 
-**Option A: installer**
+**Option A: installer (easiest)**
+1. Go to <https://www.python.org/downloads/> and click the big **Download Python 3.x** button.
+2. Run the installer. On the first screen, **tick "Add python.exe to PATH"** at the bottom.
+   This is the step most people miss.
+3. Click **Install Now**. When it finishes, click **Disable path length limit** if it's offered.
 
-1. Download Python 3.x from <https://www.python.org/downloads/>.
-2. Run the installer and select **Add python.exe to PATH** on the first screen.
-3. Select **Install Now**, then **Disable path length limit** if offered.
-
-**Option B: winget.** Find the newest version, then install it, replacing `3.13` as required.
-
-PowerShell:
-
-```powershell
-winget search Python.Python
+**Option B: winget (one command)**
+Open **Terminal** or **PowerShell** and run:
 ```
-
-PowerShell:
-
-```powershell
+winget search Python.Python
 winget install -e --id Python.Python.3.13
 ```
+Swap `3.13` for the newest version the search shows.
 
-> [!NOTE]
-> If `python` opens the Microsoft Store, disable both "App Installer python" entries under **Settings > Apps > Advanced app settings > App execution aliases** and open a new terminal.
+> Already have Python but `python` opens the Microsoft Store? Go to
+> **Settings > Apps > Advanced app settings > App execution aliases** and turn off the
+> two "App Installer python" entries, then open a new terminal.
 
 ---
 
 ## macOS
 
-**Option A:** run the installer from <https://www.python.org/downloads/>, then **Install Certificates.command** in the Python folder under Applications.
+**Option A: installer:** download the macOS installer from
+<https://www.python.org/downloads/>, run it, then double-click **Install Certificates.command**
+in the Python folder under Applications.
 
-**Option B:** Homebrew.
-
-Shell:
-
-```bash
+**Option B: Homebrew:**
+```
 brew install python
 ```
-
-The command on macOS is `python3`.
+On macOS, the command is usually `python3` (not `python`).
 
 ---
 
 ## Linux
 
-Ubuntu and Debian (shell):
-
-```bash
-sudo apt update
+**Ubuntu / Debian**
 ```
-
-Shell:
-
-```bash
+sudo apt update
 sudo apt install -y python3 python3-pip python3-venv
 ```
 
-RHEL, Rocky, Alma, CentOS Stream and Fedora (shell):
-
-```bash
+**RHEL / Rocky / Alma / CentOS Stream / Fedora**
+```
 sudo dnf install -y python3 python3-pip
 ```
 
-Arch (shell):
-
-```bash
+**Arch**
+```
 sudo pacman -S python python-pip
 ```
 
----
-
-## Verification
-
-Open a new terminal. The reported version must be 3.9 or later.
-
-Windows (Command Prompt):
-
-```bat
-python --version
-```
-
-macOS and Linux (shell):
-
-```bash
-python3 --version
-```
-
-On Windows, `py --version` also works.
+On Linux, the command is `python3`.
 
 ---
 
-## Starting Scrubgnome
+## Verify
 
-1. Extract or copy the Scrubgnome folder.
-2. Open a terminal in its `Program` folder.
-3. Start the UI.
-
-Windows (Command Prompt):
-
-```bat
-python ui.py
+Open a **new** terminal window (so it picks up the new PATH) and run:
 ```
-
-macOS and Linux (shell):
-
-```bash
-python3 ui.py
+python --version        # Windows
+python3 --version       # macOS / Linux
 ```
-
-4. In the browser page, select **Run prep check**. If components are missing, select **Install missing** and approve the administrator or password prompt.
-
-The command-line check asks before installing.
-
-Shell or Command Prompt:
-
-```
-python setup_check.py
-```
+You should see `Python 3.9` or higher. On Windows, `py --version` also works.
 
 ---
 
-## Troubleshooting
+## Run Scrubgnome
 
-| Symptom | Resolution |
+1. Unzip or copy the `Scrubgnome` folder somewhere handy.
+2. Open a terminal **in its `Program` folder**.
+   - Windows: open the folder in File Explorer, click the address bar, type `cmd`, press Enter.
+   - macOS / Linux: `cd` to the `Program` folder.
+3. Start the UI:
+   ```
+   python ui.py        # Windows
+   python3 ui.py       # macOS / Linux
+   ```
+4. Your browser opens the Scrubgnome page. Click **Run prep check**. If anything is missing
+   (numpy, scipy, ffmpeg), click **Install missing** and approve any admin or password
+   prompt that pops up.
+
+Prefer the command line? Run `python setup_check.py` instead. It does the same check
+and asks before installing anything.
+
+---
+
+## Common snags
+
+| Problem | Fix |
 |---|---|
-| `python` is not recognized | Python is not on PATH. Run the installer again, select **Modify** and enable **Add Python to environment variables**, or use `py`. |
-| `pip` reports "externally managed environment" (Linux) | Create a virtual environment (commands below), then retry. |
-| ffmpeg installed but reported missing | Reopen the terminal or restart `ui.py` to reload PATH. |
-| Browser does not open | Open <http://127.0.0.1:8765>. |
-| Port in use | Start with `python ui.py --port 8800`. |
-
-Virtual environment (shell):
-
-```bash
-python3 -m venv .venv
-```
-
-Shell:
-
-```bash
-source .venv/bin/activate
-```
+| `python` is not recognized | Python isn't on PATH. Re-run the installer, choose **Modify**, and tick **Add Python to environment variables**. Or use `py` instead. |
+| `pip` says "externally managed environment" (Linux) | Make a virtual environment: `python3 -m venv .venv`, then `source .venv/bin/activate`, then rerun. |
+| ffmpeg installed but still "missing" | Close and reopen the terminal (or restart `ui.py`) so the new PATH loads. |
+| Browser doesn't open | Go to <http://127.0.0.1:8765> yourself. |
+| Port already in use | `python ui.py --port 8800` |

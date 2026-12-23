@@ -36,7 +36,7 @@ gain maps) and no EXIF crashed the photo scrub. Found on 99 of 39,000 Takeout ph
 **To do before release:** test on the Windows PC (launcher installs the three new
 libraries), real Pixel/iPhone photos, and real Word/Excel files from Office 365.
 
-## Phase 2 — Scrubgnome-Face mobile (released)
+## Phase 2 — Scrubgnome-Face mobile
 
 Copy the *Away from Home* pattern: its own GitHub repo, an Android app built by
 GitHub Actions, and a PWA on GitHub Pages for iPhone.
@@ -54,7 +54,7 @@ GitHub Actions, and a PWA on GitHub Pages for iPhone.
 - Shared test vectors: reuse the desktop's synthetic samples so both ports must
   match `face.py` byte-for-byte on the lossless formats.
 
-## Phase 3 — Scrubgnome-File mobile (released)
+## Phase 3 — Scrubgnome-File mobile
 
 Same shape, after Face ships.
 
